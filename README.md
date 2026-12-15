@@ -130,7 +130,7 @@ The tests run the real hook script as a subprocess. They include a canary test (
 
 ### Papers and documents
 
-- Paper: [`paper/evidence-over-declaration.pdf`](paper/evidence-over-declaration.pdf). Can Pekdemir, *Evidence over Declaration: A Design for a Value-Free Processing Ledger for Tool-Using LLM Agents*, working paper v3, 2026.
+- Paper: [`paper/evidence-over-declaration.pdf`](paper/evidence-over-declaration.pdf). Can Pekdemir, *Evidence over Declaration: A Design for a Value-Free Processing Ledger for Tool-Using LLM Agents*, Pekventures Working Paper No. 2026-02, version 3, 2026. Also on the [Pekventures Research website](https://pekventures.com/research/evidence-over-declaration/), with APA and BibTeX citations.
 - Companion: [Sensitivity Policy Enforcer](https://github.com/can-pekdemir/sensitivity-policy-enforcer).
 - Shared library: [mcp-privacy-core](https://github.com/can-pekdemir/mcp-privacy-core) (vendored here in `src/mcp_privacy_core/`).
 
