@@ -29,7 +29,7 @@ Written by the plugin for a synthetic mail search result. No name, address or nu
 
 ## Install
 
-Requirements: Claude Code, `python3` (3.9 or newer) on your `PATH`, Linux or macOS. No Python packages are needed.
+Requirements: Claude Code, `python3` (3.10 or newer) on your `PATH`, Linux or macOS. No Python packages are needed.
 
 In Claude Code:
 
