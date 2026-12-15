@@ -1,0 +1,19 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      { "matcher": "mcp__.*", "hooks": [ { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/apl_hook.py\"", "timeout": 15 } ] }
+    ],
+    "PostToolUse": [
+      { "matcher": "mcp__.*", "hooks": [ { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/apl_hook.py\"", "timeout": 15 } ] }
+    ],
+    "PostToolUseFailure": [
+      { "matcher": "mcp__.*", "hooks": [ { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/apl_hook.py\"", "timeout": 15 } ] }
+    ],
+    "SessionStart": [
+      { "hooks": [ { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/apl_hook.py\"", "timeout": 15 } ] }
+    ],
+    "SessionEnd": [
+      { "hooks": [ { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/apl_hook.py\"", "timeout": 15 } ] }
+    ]
+  }
+}

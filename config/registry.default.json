@@ -1,0 +1,8 @@
+{
+  "$comment": "Default registry shipped with the plugin. Copy examples/registry.example.json to <project>/.mcp-privacy/registry.json and describe your own MCP servers there.",
+  "version": 1,
+  "model_provider": { "processor": "model provider (set in your registry)" },
+  "builtin": {},
+  "servers": {},
+  "unknown": {}
+}

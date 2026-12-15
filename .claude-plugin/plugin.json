@@ -1,0 +1,11 @@
+{
+  "name": "agent-processing-ledger",
+  "displayName": "Agent Processing Ledger",
+  "version": "0.1.0",
+  "description": "Experimental. Records which categories of personal data each MCP tool call processed, in a hash-chained ledger that stores no personal data values, and drafts GDPR Article 30 and DPIA screening reports from it.",
+  "author": { "name": "Can Pekdemir", "url": "https://www.pekventures.com" },
+  "homepage": "https://github.com/can-pekdemir/agent-processing-ledger",
+  "repository": "https://github.com/can-pekdemir/agent-processing-ledger",
+  "license": "Apache-2.0",
+  "keywords": ["privacy", "gdpr", "audit", "mcp", "ledger", "accountability"]
+}

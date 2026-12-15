@@ -1,0 +1,10 @@
+{
+  "$comment": "Copy to <project>/.mcp-privacy/apl.json. 'purpose' must be lower-case letters, digits, '-' or '_'.",
+  "purpose": "client-audit",
+  "purposes": ["client-audit", "internal-admin"],
+  "detection": {
+    "national_id_requires_context": true,
+    "special_category_keywords": {}
+  },
+  "subject_estimate": true
+}

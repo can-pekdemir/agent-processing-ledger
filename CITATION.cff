@@ -1,0 +1,33 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+title: "Agent Processing Ledger"
+abstract: "Value-free, hash-chained records of the personal data processed by MCP tool calls, with draft GDPR Article 30 and DPIA screening reports."
+version: 0.1.0
+date-released: 2026-12-15
+license: Apache-2.0
+repository-code: "https://github.com/can-pekdemir/agent-processing-ledger"
+keywords: [privacy, GDPR, MCP, LLM agents, information-flow control]
+authors:
+  - family-names: Pekdemir
+    given-names: Can
+    affiliation: "Pekventures B.V."
+    city: Rijswijk
+    post-code: "2288 ER"
+    country: NL
+    website: "https://www.pekventures.com"
+preferred-citation:
+  type: report
+  title: "Evidence over Declaration: A Design for a Value-Free Processing Ledger for Tool-Using LLM Agents"
+  status: preprint
+  year: 2026
+  institution:
+    name: "Pekventures B.V."
+    city: Rijswijk
+    country: NL
+  notes: "Working paper, version 3, not peer reviewed."
+  url: "https://github.com/can-pekdemir/agent-processing-ledger/blob/main/paper/"
+  authors:
+    - family-names: Pekdemir
+      given-names: Can
+      affiliation: "Pekventures B.V."
