@@ -1,0 +1,385 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs,tabularx,array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds}
+\usepackage[most]{tcolorbox}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\hypersetup{pdftitle={Evidence over Declaration: A Logbook of What AI Assistants Do With Personal Data},pdfauthor={Can Pekdemir}}
+
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{invariant}{Rule}
+\newtheorem{property}{Property}
+\newtheorem{requirement}{Requirement}
+\renewcommand{\therequirement}{R\arabic{requirement}}
+
+\lstdefinestyle{json}{
+  basicstyle=\ttfamily\footnotesize,
+  columns=fullflexible,
+  frame=single,
+  framerule=0.4pt,
+  rulecolor=\color{black!30},
+  breaklines=true,
+  showstringspaces=false
+}
+
+\newtcolorbox{termbox}{colback=black!3,colframe=black!25,title=Key terms used in this paper,fonttitle=\bfseries\small,boxrule=0.5pt,arc=2pt}
+
+\newcommand{\apl}{the ledger}
+\newcommand{\Apl}{The ledger}
+\newcommand{\Hash}{\mathsf{H}}
+\newcommand{\HMAC}{\mathsf{HMAC}}
+\newcommand{\canon}{\mathsf{canon}}
+
+\title{Evidence over Declaration:\\A Logbook of What AI Assistants Do With Personal Data}
+
+% Add a contact e-mail address (and an ORCID iD, if you have one) below
+% before submitting; journals and preprint servers ask for both.
+\author{Can Pekdemir\\
+\small Pekventures B.V., 2288 ER Rijswijk, The Netherlands}
+
+\date{Pekventures Working Paper No.~2026-02, version 4, 16 December 2026\\
+\small Design proposal with prototype; not peer reviewed\\
+\url{https://pekventures.com/research/evidence-over-declaration/}}
+
+\emergencystretch=2em
+\begin{document}
+\maketitle
+
+\begin{abstract}
+AI assistants can now work inside a company's email, files and chat. While they work, they read and pass on personal data, such as names, email addresses and bank account numbers. European privacy law (the GDPR) requires a company to keep a record of how it handles personal data and to be able to prove that this record is correct. For an AI assistant that is hard, because nobody knows in advance what it will read. This paper proposes a design for a logbook that fills itself in. Each time the assistant uses one of its tools, the logbook writes down which kinds of personal data were involved, how many items, through which service and for which purpose. It never writes down the personal data itself. Every entry is linked to the one before it, so that later deletions or changes can be detected. From the logbook, a draft of the record that the law asks for can be produced. The paper states exactly which guarantees the design gives and under which conditions, shows which parts of the legal record it can and cannot fill in, and sets out how it should be tested. A first version of the software is published as open source. It passes its own tests, but it has not yet been evaluated in practice, and this paper makes no claims about how well it performs. In a search of open-source tools in December 2026, I found tools that hide personal data from AI assistants and tools that fill in privacy forms from a questionnaire, but none that builds the legal record from what an assistant actually did.
+\end{abstract}
+
+\noindent\textbf{Keywords:} AI assistants; AI agents; Model Context Protocol; GDPR; accountability; records of processing; tamper-evident logging; privacy engineering
+
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+AI assistants are no longer limited to answering questions. They can now use tools: search a mailbox, open a shared document, post a message. A common way to connect an assistant to such tools is the Model Context Protocol (MCP), an open standard for linking AI applications to outside services~\citep{mcpspec2025}. One example is Anthropic's Microsoft~365 connector. Its maker describes it as working with the permissions of the signed-in user, so the assistant can reach whatever that user is allowed to see~\citep{m365connector}.
+
+Whenever such a tool call touches information about identifiable people, it counts as \emph{processing} of personal data under the GDPR (Article~4(2))~\citep{gdpr2016}. If the AI model is run by another company, the result of the call is also passed on to that company, because the model has to read it. The GDPR asks two things of the organisation responsible (the \emph{controller}). It must be able to show that it follows the rules (Article~5(2)). And it must keep a \emph{record of processing activities} (Article~30) that lists, among other things, its purposes, the kinds of personal data and of people involved, who receives the data, transfers abroad, how long data are kept and how they are protected.
+
+With an AI assistant, much of this is decided only while it works. What it reads depends on what the user asks, on which tools are connected, and on the content it comes across. That content can even contain hidden instructions planted by an attacker~\citep{greshake2023}. A record written in advance can therefore only describe what the organisation \emph{expects} the assistant to do. This paper asks what a record based on \emph{what actually happened} would look like, and what it could and could not prove.
+
+\begin{termbox}
+\small
+\textbf{AI assistant / agent:} an AI system that can carry out actions with tools, not only write text.
+\textbf{Tool call:} one action by the assistant, such as ``search the mailbox''.
+\textbf{MCP server / connector:} a service that gives the assistant access to one system, such as email.
+\textbf{Hook:} a small program that the assistant's application runs automatically before or after each tool call.
+\textbf{Controller:} the organisation responsible for personal data under the GDPR.
+\textbf{Processor:} a company that handles personal data on the controller's behalf, such as an email provider.
+\textbf{Hash (fingerprint):} a short code computed from a text; any change to the text gives a completely different code.
+\end{termbox}
+
+\paragraph{What this paper contributes.} It offers a design, an analysis of that design and a first software version. It does not report measurements.
+\begin{enumerate}[leftmargin=*,itemsep=2pt]
+  \item A list of requirements for such a logbook, based on GDPR Articles~5(2), 25, 30 and 35 and on the information security standard ISO/IEC~27001:2022 (\S\ref{sec:requirements}).
+  \item The design of the logbook, which I call the Agent Processing Ledger (\S\ref{sec:design}).
+  \item A precise description of a logbook entry, with two guarantees and the conditions each depends on: the logbook contains no personal data, and later changes can be detected (\S\ref{sec:formal}).
+  \item An overview of which parts of the Article~30 record the logbook can fill in, which it can only check, and which a person must still fill in (\S\ref{sec:reports}), and a plan for testing it (\S\ref{sec:evaluation}).
+  \item An open-source first version, with a list of where it differs from the design (\S\ref{sec:impl}).
+\end{enumerate}
+
+% =====================================================================
+\section{Background and Related Work}
+\label{sec:related}
+
+\subsection{How the logbook can see what the assistant does}
+In MCP, the assistant's application (the \emph{host}) connects to servers that offer tools~\citep{mcpspec2025}. Hou et al.~\citep{hou2025mcp} give an overview of MCP and of the security and privacy risks at each stage of a server's life.
+
+Some host applications let you attach your own small programs, called hooks, that run at fixed moments. Claude Code, for example, runs hooks before a tool call (\texttt{PreToolUse}), after it (\texttt{PostToolUse}) and when it fails (\texttt{PostToolUseFailure}). Each hook receives the session number, the name of the tool and the tool's input, and after the call also its result~\citep{claudecodehooks}. MCP tools appear under names of the form \texttt{mcp\_\_<server>\_\_<tool>}. The logbook is built on this documented interface. Applications without a comparable interface are out of its reach.
+
+\subsection{Existing open-source privacy tools for AI assistants}
+Table~\ref{tab:landscape} lists the tools I found by searching the web in December 2026. The search was not systematic, so the table shows what exists, not everything that exists. The tools fall into four groups. Some hide personal data behind placeholders before the AI reads it, sometimes in a way that can be reversed. Some do similar filtering in a separate service between the assistant and its tools (a \emph{gateway}). Some fill in GDPR documents from answers that a person types in. And some are libraries that recognise personal data. Based on their own descriptions, none of them keeps a record, fit for compliance, of what an assistant actually processed.
+
+All of these tools depend on how well personal data are recognised, and so does the design in this paper. Beskorovainyi~\citep{beskorovainyi2026roundtrip} compared five open recognition tools and a simple pattern-based approach on Russian and British English texts. On test documents the tools had not seen before, even the best existing tool left at least one complete personal detail visible in roughly 58--61\% of documents.
+
+\begin{table}[t]
+\centering
+\small
+\caption{Open-source privacy tools for AI assistants found in a web search in December 2026 (not a complete list). The right-hand column summarises each tool's own description.}
+\label{tab:landscape}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+Group & Examples & What the tools say they do \\
+\midrule
+Hiding plugins & \citep{tool_cloakroom,tool_noirdoc,tool_hush,tool_canary} & Replace personal data or secrets before the AI reads them \\
+Reversible placeholders & \citep{tool_pseudonymmcp,tool_privaite} & Swap values for placeholders and swap them back locally \\
+Gateways & \citep{tool_shield,tool_gravitee} & Inspect and filter tool traffic in a separate service \\
+GDPR document generators & \citep{tool_gdprmcp,tool_dpiamcp} & Draft privacy documents from answers a person types in \\
+Recognition libraries & \citep{presidio,tool_wuming} & Recognise kinds of personal data, including national ID numbers \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Logs that show tampering}
+Schneier and Kelsey~\citep{schneier1999audit} describe a cheap way to make log entries that an attacker who later takes over the logging computer can neither read nor change unnoticed. Crosby and Wallach~\citep{crosby2009tamper} replace the simple chain of entries with a tree, which makes it faster to prove facts about a large log. The logbook uses the simplest version, a chain, and applies it to entries that must themselves contain no personal data.
+
+\subsection{Privacy design strategies}
+Hoepman~\citep{hoepman2014strategies} derives eight strategies for privacy-friendly design from data protection law: minimise, hide, separate, aggregate, inform, control, enforce and demonstrate. In these terms the logbook is a way to \emph{demonstrate}, and it must respect \emph{minimise} and \emph{hide}: it should prove what happened without becoming a second store of the personal data it describes.
+
+% =====================================================================
+\section{Requirements}
+\label{sec:requirements}
+
+I derived the requirements below from the legal texts and standards cited. They are design goals, not an official interpretation of those texts.
+
+\begin{requirement}[Nothing left out]\label{req:complete}
+Every tool call that the host reports is recorded, including calls that fail or are blocked.
+\end{requirement}
+
+\begin{requirement}[No personal data]\label{req:valuefree}
+The stored logbook contains no personal data. It may contain names of categories, counts, and words from fixed lists.
+\end{requirement}
+
+\begin{requirement}[Changes show]\label{req:tamper}
+Someone who holds a trusted copy of the latest fingerprint can detect deleted, added, reordered or changed entries (compare Article~5(2) GDPR and ISO/IEC~27001:2022 control A.8.15~\citep{iso27001}).
+\end{requirement}
+
+\begin{requirement}[Enough for the legal record]\label{req:art30}
+Entries contain enough to add up, per purpose, the kinds of personal data, who received them and in which regions (Article~30(1)(c)--(e)).
+\end{requirement}
+
+\begin{requirement}[Stays local]\label{req:local}
+Recognition, storage and report writing happen on the organisation's own systems. Nothing is sent elsewhere by default (Article~25 GDPR).
+\end{requirement}
+
+\begin{requirement}[Honest about uncertainty]\label{req:uncertain}
+Each entry states which version of the recognition software was used and how confident it is. Content that could not be checked is recorded as such, with its size.
+\end{requirement}
+
+% =====================================================================
+\section{Design}
+\label{sec:design}
+
+This section describes the design. Section~\ref{sec:impl} lists where the first software version differs. Figure~\ref{fig:arch} shows the parts.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  font=\small,
+  box/.style={draw, rounded corners=3pt, minimum height=10mm, text width=27mm, align=center, fill=white},
+  core/.style={draw, rounded corners=3pt, minimum height=10mm, text width=24mm, align=center, fill=blue!6},
+  arr/.style={-{Stealth[length=2mm]}, semithick}]
+  \node[box] (agent) at (0,0) {AI assistant\\\scriptsize and its application};
+  \node[box] (server) at (8.4,0) {Connector\\\scriptsize e.g.\ email, files};
+  \node[box] (hook) at (0,-2.4) {Hooks\\\scriptsize before and after each call};
+  \node[core] (cls) at (4.6,-2.4) {Recogniser};
+  \node[core] (subj) at (8.4,-2.4) {People counter};
+  \node[core] (reg) at (4.6,-4.2) {Connector list};
+  \node[core] (purp) at (8.4,-4.2) {Purpose};
+  \node[box] (store) at (4.6,-6.4) {Chained\\logbook};
+  \node[box, text width=36mm] (rep) at (9.0,-6.4) {Draft reports\\\scriptsize Art.~30, Art.~28, DPIA, ISO};
+  \begin{scope}[on background layer]
+    \node[draw=blue!50, dashed, rounded corners=4pt, fit=(cls)(subj)(reg)(purp), inner sep=3mm] (corebox) {};
+  \end{scope}
+  \node[font=\scriptsize, anchor=south east] at (corebox.north east) {recognition and context};
+  \draw[arr] ([yshift=2mm]agent.east) -- node[above,font=\scriptsize]{tool call} ([yshift=2mm]server.west);
+  \draw[arr] ([yshift=-2mm]server.west) -- node[below,font=\scriptsize]{result} ([yshift=-2mm]agent.east);
+  \draw[arr, dashed] (agent) -- node[right,font=\scriptsize]{watches} (hook);
+  \draw[arr] (hook) -- node[above,font=\scriptsize]{content} (corebox.west |- hook);
+  \draw[arr] (cls) -- (subj);
+  \draw[arr] (reg.south) ++(0,-3mm) -- node[left,font=\scriptsize]{entry without personal data} (store.north);
+  \draw[arr] (store) -- (rep);
+\end{tikzpicture}
+\caption{How the logbook works. Hooks pass the content of each tool call to recognition on the organisation's own computer. Only an entry without personal data is stored.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Hooks}
+The hook that runs before a call records what the assistant is about to send, after recognition (direction \emph{out}). The hook that runs after a call records what came back (direction \emph{in}), and a third hook records failures. A filter on the tool name, \texttt{mcp\_\_.*}, limits recording to MCP tools; a wider filter also covers the host's own built-in tools. Each hook run is a separate program start, so information that must be remembered between runs, such as the latest fingerprint, is kept in a local file or by a local service.
+
+\subsection{Recogniser}
+The recogniser counts personal data per category. Its first stage looks for known formats and checks their built-in check digits: the mod-97 check for bank account numbers (IBAN), the eleven-test for the Dutch citizen service number (BSN) and the Luhn check for payment cards. Its second stage recognises names of people, organisations and places with a language model, for which a library such as Presidio~\citep{presidio} can be used. To save time, the second stage only runs for long texts or when the first stage already found something. The categories follow the GDPR: identity, contact details, financial, location, employment and online identifiers, plus flags for the \emph{special categories} that the GDPR protects extra strongly (Article~9, for example health or religion) and for data on criminal convictions (Article~10). The recogniser also reports its version and how confident it is (Requirement~\ref{req:uncertain}).
+
+\subsection{People counter (optional)}
+How many different people's data were processed matters when judging the scale of processing. To estimate this, the logbook turns each normalised identifier $v$ (for example an email address in lower case) into a keyed fingerprint $\HMAC_k(\nu(v))$~\citep{rfc2104}, using a secret key $k$ held by the organisation, and stores only how many different fingerprints there were. Such a keyed fingerprint is still personal data under the GDPR, because it counts as \emph{pseudonymised} data (Article~4(5) and Recital~26)~\citep{gdpr2016,edpb2025pseudo}. That is why the fingerprints are kept only for a limited time window, are never written to the logbook, and the key changes with every window. The counter can be switched off.
+
+\subsection{Connector list}
+A file kept by the organisation lists, for every connector, the company that runs it, that company's role, the region where it stores data and the reference of the data processing agreement. If the AI model is run by another company, that company is always on the list, because every tool result is sent to it. This list is the only source of information about recipients and regions. Connectors that are used but missing from the list are reported.
+
+\subsection{Purpose}
+A purpose cannot be observed; someone has to state it. The logbook attaches a purpose to each session, taken from a project settings file or from a command by the user. Sessions without a purpose are recorded as \emph{unspecified} and listed in every report.
+
+\subsection{Storage}
+Entries are added one per line to a text file. Each entry is written in one fixed, standard way (the JSON Canonicalization Scheme~\citep{rfc8785}) and chained with the SHA-256 fingerprint function~\citep{fips1804}. Listing~\ref{lst:record} shows an entry that the first software version wrote for an invented mail search result containing two email addresses, a phone number and an IBAN. The company name comes from the example connector list included with the software; fingerprints are shortened for display.
+
+\begin{lstlisting}[style=json, caption={Logbook entry written by the first software version (0.1.0) for an invented input.}, label={lst:record}]
+{"v": 1, "seq": 1, "ts": "2026-12-15T21:08:11Z", "event": "post_tool",
+ "session": "a91f0c2e-5d1b-4c7e-9f3a-2b6d8e4c1a07",
+ "purpose": "client-audit", "server": "Microsoft_365",
+ "tool": "outlook_email_search", "direction": "in",
+ "processor": "Microsoft (example: check your contract)",
+ "region": "EU", "recipients": ["Anthropic"],
+ "categories": {"contact": 3, "financial": 1},
+ "kinds": {"email": 2, "iban": 1, "phone": 1},
+ "special_categories": [], "subjects_estimate": 4,
+ "payload_chars": 100, "unclassified_bytes": 0,
+ "classifier": {"version": "0.1.0", "ner": false,
+   "detectors": ["email","iban","card","bsn","tckn","phone","ipv4","nl_postcode"]},
+ "prev": "50095edef384...", "hash": "623fde64a758..."}
+\end{lstlisting}
+
+% =====================================================================
+\section{Formal Description}
+\label{sec:formal}
+
+This section states the design precisely. A separate companion text, \emph{The Mathematics of the Agent Processing Ledger, Explained Simply}, explains every formula below with worked examples.
+
+\begin{definition}[Observation]
+An observation is a list $o = (t, s, \sigma, \tau, d, x)$ of a time $t$, a session number $s$ given by the host, a connector $\sigma$, a tool $\tau$, a direction $d \in \{\textit{in}, \textit{out}\}$ and the content $x \in \Sigma^*$ (any text).
+\end{definition}
+
+\begin{definition}[Entry]
+Let $\kappa: \Sigma^* \to \mathbb{N}^{C} \times [0,1]$ be the recogniser, which turns a text into a count per category in the set $C$ and a confidence. Let $\rho$ be the connector list and let $\pi$ give the purpose of each session. The entry for the $i$-th observation is
+\[
+  r_i = \bigl(i,\, t,\, s,\, \pi(s),\, \sigma,\, \tau,\, d,\, \rho(\sigma),\, \kappa(x),\, \eta_i,\, h_{i-1},\, h_i\bigr),
+\]
+where $\eta_i \in \mathbb{N}$ is the estimated number of different people (or identifiers) and
+\[
+  h_i = \Hash\bigl(h_{i-1} \,\|\, \canon(r_i \text{ without } h_i)\bigr), \qquad h_0 = \Hash(\textit{genesis}).
+\]
+In words: the fingerprint $h_i$ of an entry is computed from the fingerprint of the previous entry glued to the entry's own contents. The first entry starts from the fingerprint of a fixed starting word.
+\end{definition}
+
+\begin{invariant}[No personal data]\label{inv:valuefree}
+No field of $r_i$ is computed from an individual personal data value in $x$. The only effect a value may have is to add one to a count in $\kappa(x)$ and one to the number $\eta_i$.
+\end{invariant}
+
+This rule holds by construction if two conditions are met. First, an entry may only contain numbers, fingerprints, and words from lists that are fixed before any content is seen: connector, tool and company names from the connector list, purpose names, category names and the host's session number. Second, the software refuses to write any entry that breaks this format. Tool and connector names are chosen by whoever built the connector and could, in theory, contain personal data. Names not on the connector list are therefore replaced by a fingerprint with a secret salt before writing. The rule does not cover what counts and times could reveal when combined; I discuss that in \S\ref{sec:threats}.
+
+\begin{property}[Changes show]\label{prop:tamper}
+Suppose someone obtained the latest fingerprint $h_n$ through a trusted route, and that nobody can find two different texts with the same fingerprint (\emph{collision resistance}). Then any change, deletion, addition or reordering among $r_1,\dots,r_n$ leads to a recomputed latest fingerprint that differs from $h_n$, except with a chance too small to matter.
+\end{property}
+
+This is the standard property of a fingerprint chain~\citep{schneier1999audit}. It makes changes visible; it does not prevent them. Someone who can write to the file could cut off the last entries and recompute a consistent chain. That goes unnoticed unless a later fingerprint had already been copied to a place they cannot change. The design therefore includes \emph{anchoring}: at regular intervals, the latest fingerprint is copied to a place chosen by the organisation that the assistant's user cannot change. The tree structure of Crosby and Wallach~\citep{crosby2009tamper} would be a compatible improvement.
+
+% =====================================================================
+\section{From Logbook to GDPR Records}
+\label{sec:reports}
+
+Reports are summaries of the logbook. For a period from $t_0$ to $t_1$ and a purpose $p$, the summary for the Article~30 record is the collection
+\[
+  A_{p} = \Bigl\{ \bigl(c,\; \rho(\sigma_i)\bigr) \;\Big|\; \pi(s_i) = p,\; t_i \in [t_0,t_1],\; \kappa(x_i)_c > 0 \Bigr\}.
+\]
+In words: every kind of personal data that was found under that purpose in that period, together with the company, recipients and region listed for the connector involved.
+
+Table~\ref{tab:art30} goes through Article~30(1) point by point. The assessment is my own. In short: the logbook can show which kinds of personal data were used and who received them; it can check a stated purpose against actual use; and it cannot supply the organisation's contact details, the kinds of people concerned, how long data are kept, or the legal safeguards for transfers abroad.
+
+\begin{table}[t]
+\centering
+\small
+\caption{What the logbook can contribute to each part of the Article~30(1) GDPR record.}
+\label{tab:art30}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{2.6cm}@{}}
+\toprule
+Part of the record & Where the logbook gets it & Status \\
+\midrule
+(a) Contact details of the organisation and its DPO & Settings & Filled in by a person \\
+(b) Purposes & Purpose setting; sessions without a purpose are listed & Stated, checked against use \\
+(c) Kinds of personal data & Counts from the recogniser, per purpose & Observed, but the recogniser can make mistakes \\
+(c) Kinds of people concerned & Cannot generally be seen from the content & Filled in by a person \\
+(d) Recipients & Connector list entries for connectors actually used & Use observed, details stated \\
+(e) Transfers outside the EU & Regions in the connector list for connectors actually used & Use observed; safeguards stated \\
+(f) How long data are kept & Not available & Filled in by a person \\
+(g) Security measures & Settings; decisions of a policy tool, if one is installed & Partly observed \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The same data give three more outputs. The first is a list of processors, to support checking their contracts (Article~28). The second is input for the first step of a data protection impact assessment, or DPIA (Article~35): numbers of calls, estimated numbers of people, special categories found, connectors used for the first time, and destinations outside the European Economic Area. The third is a report on whether the chain is intact, which is relevant to the ISO/IEC~27001:2022 controls A.5.34 (privacy and protection of personal data), A.8.15 (logging) and A.8.16 (monitoring)~\citep{iso27001}. I have not checked the design against the individual clauses of ISO/IEC~27701:2025~\citep{iso27701}. If an AI deployment counts as a \emph{high-risk} AI system, Article~26(6) of the European AI Act requires the organisation using it to keep its automatically generated logs for at least six months~\citep{aiact2024}; whether a deployment is high-risk has to be judged case by case.
+
+All outputs are drafts for a person to check. Legal judgements, such as the legal basis under Article~6, are left empty to be filled in.
+
+% =====================================================================
+\section{What Can Go Wrong}
+\label{sec:threats}
+
+\paragraph{Assumptions.} The host runs the hooks for every tool call and gives them the real inputs and results. The computer that runs the host and the hooks has not been hacked. Recognition runs locally.
+
+\paragraph{What the design helps with.} Processing that nobody documented; a connector used for the first time without anyone assessing it; special-category data reaching the assistant; later changes to the logbook.
+
+\paragraph{What it does not help with.} A user who switches the hooks off. Personal data that the user types directly into the chat. Use through applications without a hook interface: the hook mechanism cited here is documented for Claude Code~\citep{claudecodehooks}, and a hosted connector such as the one in~\citep{m365connector} is only covered when it is used from an application that runs hooks.
+
+\paragraph{Recognition mistakes.} The counts include every miss and every false alarm of the recogniser, and published results show that misses are common~\citep{beskorovainyi2026roundtrip}. The design does not solve this. It records the recogniser's version, its confidence and the size of the content it could not check, so that a reader of a report can see how much depends on the recogniser.
+
+\paragraph{The logbook is itself personal data.} Even without personal data in it, an entry shows that a certain session searched a mailbox at a certain time for a certain purpose. That says something about the person using the assistant. The logbook therefore needs its own retention period, access control and place in the record of processing. In some cases, counts and times could also reveal something about other people, for example when a tool is used to look up one known person.
+
+% =====================================================================
+\section{How to Test the Design}
+\label{sec:evaluation}
+
+None of the following tests has been carried out yet. They are fixed in advance so that the software can later be judged against them.
+
+\paragraph{E1: Recognition.} For each category and each language (English, Dutch, German, French): how much of the personal data is found (recall), how much of what is found is really personal data (precision), and their combination (F1). Tests use invented texts where the right answers are known, and outside datasets not made for this project, following the principle of~\citep{beskorovainyi2026roundtrip} that a tool should not be judged only on its maker's own data. Results are reported with confidence intervals.
+
+\paragraph{E2: Leakage.} Invented test values (\emph{canaries}) of every supported kind are fed through the system. Every file written to disk (logbook, indexes, temporary files, logs) is then searched for those values and for their unkeyed fingerprints. The test passes only if none are found.
+
+\paragraph{E3: Integrity.} Entries are deleted, added, reordered and changed at random places. With an anchored fingerprint, the check must detect every case.
+
+\paragraph{E4: Usefulness of the reports.} For a set of real AI assistant tasks, privacy professionals write Article~30 entries once from interviews only and once starting from the logbook's drafts. The comparison counts what observation found that interviews missed, and the other way round.
+
+\paragraph{E5: Speed and size.} Extra waiting time per tool call (median and 95th percentile) for content from 1\,kB to 1\,MB, with and without the name-recognition stage, and storage needed per thousand calls.
+
+% =====================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+The main argument of this paper is that, for AI assistants, the legal record of processing should be produced from a log of what actually happened, and that such a log can be built without storing any personal data. The argument rests on design reasoning. Whether enough of a real record can be produced this way to be worth the effort is a practical question that test E4 is meant to answer.
+
+The logbook works alongside tools that hide personal data and tools that enforce rules. A hiding tool reduces what the AI sees, and a rule-enforcing tool decides which data flows are allowed; the logbook records what happened, including the enforcing tool's decisions. A companion working paper describes such an enforcing tool, which uses the same recogniser, connector list and categories~\citep{pekdemir2026spe}.
+
+% =====================================================================
+\section{The First Software Version}
+\label{sec:impl}
+
+A first version, 0.1.0, is published under the Apache~2.0 licence as a plugin for Claude Code at \url{https://github.com/can-pekdemir/agent-processing-ledger}. The shared recognition code, labels and connector list are in \url{https://github.com/can-pekdemir/mcp-privacy-core}. It is written in Python using only its standard library; Presidio can be added optionally. It includes the hooks, the recogniser, the connector list, the chained logbook, a check of the chain against anchors, and draft Article~30 and DPIA reports.
+
+It differs from the design in these ways.
+\begin{itemize}[leftmargin=*,itemsep=2pt]
+  \item \textbf{People counter.} Claude Code starts a new program for every hook, so keyed fingerprints cannot be kept in memory between calls without a separate service. The first version therefore counts different identifiers within each single tool result only, uses no key, and stores only the count. Added up over several calls, these counts can only be too high, never too low; the DPIA report says so.
+  \item \textbf{Confidence.} The recogniser does not yet give a reliable confidence score. Each entry names the recogniser's version and the checks it used instead (Requirement~\ref{req:uncertain} is only partly met).
+  \item \textbf{ID numbers with check digits.} Dutch BSNs and Turkish T.C.\ identity numbers are only counted when a word such as ``BSN'' appears nearby, because many random numbers pass their checks. This means more misses but fewer false alarms.
+  \item \textbf{Standard writing of entries.} Entries contain no decimal numbers and only plain-letter field names; for such entries the result is identical to RFC~8785, and anything else is refused.
+  \item \textbf{Purpose.} The purpose comes from a project settings file or a setting in the computer's environment; the software does not ask for it.
+  \item \textbf{Operating systems.} The software uses a file-locking feature of Linux and macOS; Windows is not supported in this version.
+\end{itemize}
+
+The software comes with automatic tests that feed the hook the exact input that Claude Code documents for each event. They include a small version of test E2 (invented values of five kinds must not appear anywhere on disk), of test E3 (changes, deletions and reordering are detected; cutting off entries is detected with an anchor), and a test that 24 hooks running at the same time keep the chain intact. These tests check that the software works as intended. They are not the evaluation of \S\ref{sec:evaluation}: they use invented data and say nothing about how well personal data are recognised in real texts. Claude Code installs the plugin and registers its five hooks; a run with a live AI model was not possible where the software was built.
+
+% =====================================================================
+\section{Limitations of this Paper}
+\label{sec:limits}
+
+This is a design proposal by one author, with a first software version. It has not been reviewed by other researchers. No evaluation has been carried out, so statements about what the logbook achieves describe intended behaviour; \S\ref{sec:impl} states what the software actually does. The overview of existing tools in \S\ref{sec:related} comes from a web search, not a systematic review; there may be tools I did not find, and Table~\ref{tab:landscape} is based on the tools' own descriptions, not on testing them. The links to legal articles and ISO controls are my own reading and have not been confirmed by a data protection authority or a certification body.
+
+% =====================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+
+This paper proposed the Agent Processing Ledger: a logbook that records what AI assistants do with personal data, without storing that data, and that shows when it has been changed. It showed which parts of the GDPR record of processing such a logbook can fill in, and described a first open-source version. The next step is to carry out the tests in \S\ref{sec:evaluation}.
+
+\paragraph{Availability.} Software: \url{https://github.com/can-pekdemir/agent-processing-ledger} and \url{https://github.com/can-pekdemir/mcp-privacy-core} (Apache~2.0). This paper: CC~BY~4.0.
+
+\paragraph{Use of AI tools.} An AI assistant (Claude, developed by Anthropic) was used for literature search, drafting and typesetting of this paper and for writing and testing the software. The author is responsible for its content.
+
+\paragraph{Legal notice.} The references to legal articles serve a technical purpose and are not legal advice.
+
+\bibliographystyle{plainnat}
+\bibliography{refs}
+
+\end{document}

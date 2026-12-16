@@ -1,0 +1,21 @@
+{
+  "name": "agent-processing-ledger",
+  "displayName": "Agent Processing Ledger",
+  "version": "0.1.0",
+  "description": "Experimental. A logbook that records which kinds of personal data an AI assistant handled, how much, through which service and for which purpose, without storing the personal data itself. It drafts the GDPR record of processing from it.",
+  "author": {
+    "name": "Can Pekdemir",
+    "url": "https://pekventures.com"
+  },
+  "homepage": "https://github.com/can-pekdemir/agent-processing-ledger",
+  "repository": "https://github.com/can-pekdemir/agent-processing-ledger",
+  "license": "Apache-2.0",
+  "keywords": [
+    "privacy",
+    "gdpr",
+    "audit",
+    "mcp",
+    "ledger",
+    "accountability"
+  ]
+}

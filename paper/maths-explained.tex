@@ -1,0 +1,330 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs,tabularx,array}
+\usepackage{enumitem}
+\usepackage[most]{tcolorbox}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+\hypersetup{pdftitle={The Mathematics of the Agent Processing Ledger, Explained Simply},pdfauthor={Can Pekdemir}}
+
+\setlength{\parskip}{0.5em}
+\setlength{\parindent}{0pt}
+
+\newtcolorbox{paperbox}{colback=blue!4,colframe=blue!40,title=What the paper writes,fonttitle=\bfseries\small,boxrule=0.5pt,arc=2pt}
+\newtcolorbox{plainbox}{colback=black!3,colframe=black!25,title=In plain words,fonttitle=\bfseries\small,boxrule=0.5pt,arc=2pt}
+\newtcolorbox{examplebox}{colback=green!4,colframe=green!40!black,title=Worked example,fonttitle=\bfseries\small,boxrule=0.5pt,arc=2pt}
+
+\title{The Mathematics of the Agent Processing Ledger,\\Explained Simply}
+\author{Can Pekdemir\\
+\small Pekventures B.V., 2288 ER Rijswijk, The Netherlands}
+\date{Companion to Pekventures Working Paper No.~2026-02, \emph{Evidence over Declaration: A Logbook of What AI Assistants Do With Personal Data} (version 4)\\16 December 2026}
+
+\emergencystretch=2em
+\begin{document}
+\maketitle
+
+\begin{abstract}
+The paper \emph{Evidence over Declaration: A Logbook of What AI Assistants Do With Personal Data} describes the Agent Processing Ledger with a few formulas. This companion explains each of them for readers who do not work with equations. It uses only counting, adding, multiplying, dividing with a remainder, and the idea of ``the bigger of two numbers''. Every formula appears in a blue box as the paper writes it, then in plain words, then with a worked example using real numbers. Nothing here adds to or changes the paper; where the two seem to differ, the paper is the reference.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+% =====================================================================
+\section{How to read a formula}
+
+Formulas are short notes. Four habits make them readable.
+
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{A letter stands for something.} In the paper, $t$ is a time, $s$ a conversation (a ``session''), $x$ the text that a tool returned.
+  \item \textbf{A small number or letter at the bottom is a position.} $r_1$ is the first record in the logbook, $r_2$ the second, $r_i$ ``the record at position $i$'', and $r_{i-1}$ the one just before it.
+  \item \textbf{A function is a machine.} Something goes in, something comes out. $\kappa(x)$ means ``put the text $x$ into the machine $\kappa$ and take what comes out''. The Greek letter $\kappa$ (kappa) is just a name.
+  \item \textbf{Brackets with commas are a list.} $(a, b, c)$ is a list of three things in a fixed order, like one row of a spreadsheet.
+\end{enumerate}
+
+Table~\ref{tab:symbols} at the end lists every symbol used.
+
+% =====================================================================
+\section{A record is one row in a table}
+
+\begin{paperbox}
+\[
+  r_i = \bigl(i,\, t,\, s,\, \pi(s),\, \sigma,\, \tau,\, d,\, \rho(\sigma),\, \kappa(x),\, \eta_i,\, h_{i-1},\, h_i\bigr)
+\]
+\end{paperbox}
+
+\begin{plainbox}
+Record number $i$ is a list of twelve things. Think of a spreadsheet where every tool call gets one row, and these are the columns:
+\end{plainbox}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.3cm}@{}}
+\toprule
+Symbol & Meaning & Example \\
+\midrule
+$i$ & position in the logbook & 18234 \\
+$t$ & time & 15 Dec 2026, 20:04 \\
+$s$ & which conversation & a code such as \texttt{a91f\ldots} \\
+$\pi(s)$ & the declared purpose of that conversation ($\pi$, ``pi'', is the machine that looks it up) & client-audit \\
+$\sigma$ & which connector (``sigma'') & Microsoft\_365 \\
+$\tau$ & which tool of that connector (``tau'') & outlook\_email\_search \\
+$d$ & direction: going out to the tool, or coming in & in \\
+$\rho(\sigma)$ & facts about the connector's company from your registry ($\rho$, ``rho'') & processor, region \\
+$\kappa(x)$ & how many items of each kind of personal data were found & contact: 3, financial: 1 \\
+$\eta_i$ & estimated number of different people or identifiers (``eta'') & 4 \\
+$h_{i-1}$ & fingerprint of the previous row & \texttt{50095e\ldots} \\
+$h_i$ & fingerprint of this row & \texttt{623fde\ldots} \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Notice what is \emph{not} a column: the email addresses, names or numbers themselves. Only their kinds and counts are kept.
+
+% =====================================================================
+\section{The counting machine \texorpdfstring{$\kappa$}{kappa}}
+
+\begin{paperbox}
+\[
+  \kappa: \Sigma^* \to \mathbb{N}^{C} \times [0,1]
+\]
+\end{paperbox}
+
+\begin{plainbox}
+This line describes the machine's input and output, like the label on a box. The left side, $\Sigma^*$, means ``any text''. The arrow means ``is turned into''. The right side, $\mathbb{N}^C$, means ``a whole number ($0, 1, 2, \ldots$) for each category in the list $C$''. The extra part $[0,1]$ is a confidence score between 0 and 1. (The prototype does not yet produce a calibrated confidence; it records which detectors it used instead.)
+\end{plainbox}
+
+\begin{examplebox}
+Input text: ``Mail jan@example.nl or piet@example.nl, call +31 6 12345678, pay NL91ABNA0417164300.''
+
+Output: contact $= 3$ (two email addresses and one phone number), financial $= 1$ (one bank account number), all other categories $= 0$.
+\end{examplebox}
+
+% =====================================================================
+\section{Checksums: why some numbers are trusted and others are not}
+
+Many official numbers contain a built-in check: a small calculation that genuine numbers pass. The counting machine only counts a number if it passes. This removes many false alarms.
+
+\subsection{The Dutch BSN: the ``eleven-test''}
+
+\begin{plainbox}
+Multiply the first eight digits by $9, 8, 7, 6, 5, 4, 3, 2$. Add the results. Subtract the last digit. If the answer can be divided by 11 with nothing left over, the number passes.
+\end{plainbox}
+
+\begin{examplebox}
+Test number 111222333 (a well-known test value, not a real person's):
+\[
+9{\times}1 + 8{\times}1 + 7{\times}1 + 6{\times}2 + 5{\times}2 + 4{\times}2 + 3{\times}3 + 2{\times}3 = 9+8+7+12+10+8+9+6 = 69
+\]
+Subtract the last digit: $69 - 3 = 66$. And $66 = 6 \times 11$, nothing left over. \textbf{Passes.}
+
+Change only the last digit to 4: $69 - 4 = 65$. $65 \div 11 = 5$, remainder 10. \textbf{Fails.}
+\end{examplebox}
+
+\textbf{Why a nearby keyword is also required.} About one in every eleven random nine-digit numbers passes this test by luck, because a remainder of zero is one of eleven possible remainders. Order numbers and invoice numbers would often be counted as BSNs. So the prototype counts a BSN only if a word such as ``BSN'' or ``burgerservicenummer'' appears close by. The Turkish T.C.\ identity number is handled the same way.
+
+\subsection{The IBAN: dividing by 97}
+
+\begin{plainbox}
+Move the first four characters to the end. Replace each letter by a number ($A=10$, $B=11$, \ldots, $Z=35$). Divide the resulting long number by 97. A genuine IBAN always leaves remainder 1.
+\end{plainbox}
+
+\begin{examplebox}
+NL91ABNA0417164300 (a well-known test IBAN) becomes ABNA0417164300NL91, then
+\[
+101123100417164300232191
+\]
+Dividing this by 97 leaves remainder \textbf{1}. Passes. Mistype a single digit and the remainder changes, so the check catches it.
+\end{examplebox}
+
+Payment card numbers use a similar test (the Luhn check). Email addresses and phone numbers have no checksum; they are recognised by their shape only.
+
+% =====================================================================
+\section{Fingerprints: the function \texorpdfstring{$\mathsf{H}$}{H}}
+
+The ledger uses a standard fingerprint machine called SHA-256. You put in any text; out comes a code of 64 characters. Here are its first twelve characters for two inputs:
+
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Input & Fingerprint (first 12 characters) \\
+\midrule
+\texttt{cat} & \texttt{77af778b51ab} \\
+\texttt{cats} & \texttt{d936608baaac} \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Four properties matter:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Same input, same fingerprint.} Always.
+  \item \textbf{A tiny change gives a completely different fingerprint}, as one extra letter shows above.
+  \item \textbf{You cannot work backwards} from a fingerprint to the input.
+  \item \textbf{Two different inputs practically never share a fingerprint.} The paper calls this \emph{collision resistance}. ``Except with negligible probability'' means: the chance exists in theory, but it is smaller than anything that matters in practice.
+\end{enumerate}
+
+% =====================================================================
+\section{The chain: why changes are visible}
+
+\begin{paperbox}
+\[
+  h_i = \mathsf{H}\bigl(h_{i-1} \,\|\, \mathsf{canon}(r_i \text{ without } h_i)\bigr), \qquad h_0 = \mathsf{H}(\textit{genesis})
+\]
+\end{paperbox}
+
+\begin{plainbox}
+To make the fingerprint of row $i$, take the fingerprint of the row before it, glue the row's contents to it (the double bar $\|$ means ``glue together''), and put the result through the fingerprint machine. The very first row has no predecessor, so it starts from the fingerprint of a fixed starting word, called \emph{genesis}. The machine $\mathsf{canon}$ writes the row in one fixed, standard way, so the same row always gives the same text.
+\end{plainbox}
+
+\begin{examplebox}
+Simplified rows, real SHA-256 fingerprints (first 12 characters). The starting fingerprint $h_0$ is \texttt{50095edef384}.
+
+\medskip
+\begin{tabular}{@{}lll@{}}
+\toprule
+Row & Contents (simplified) & Fingerprint \\
+\midrule
+1 & mail search; contact 3, financial 1 & \texttt{3a4c25b97ded} \\
+2 & file read; contact 1 & \texttt{239aff575ec9} \\
+3 & chat read; nothing found & \texttt{77920c918660} \\
+\bottomrule
+\end{tabular}
+
+\medskip
+Now someone secretly changes row 2 to ``contact 9'' and recomputes:
+
+\medskip
+\begin{tabular}{@{}lll@{}}
+\toprule
+Row & Contents & Fingerprint \\
+\midrule
+1 & unchanged & \texttt{3a4c25b97ded} (same) \\
+2 & file read; contact \textbf{9} & \texttt{8ebcb099c83c} (different) \\
+3 & unchanged & \texttt{74d17233bd7d} (\textbf{also different}) \\
+\bottomrule
+\end{tabular}
+\end{examplebox}
+
+Because each fingerprint includes the previous one, a change in one row changes the fingerprint of \emph{every row after it}. Whoever kept a copy of the last fingerprint (\texttt{77920c918660}) sees at once that the logbook no longer matches.
+
+\textbf{Why ``anchors'' are needed.} Someone who can rewrite the whole file could recompute all fingerprints from the changed row onwards, or simply cut off the last rows. The result would look consistent. That is why the latest fingerprint should be copied regularly to a place this person cannot change. Such a copy is called an \emph{anchor}. With an anchor, a recomputed or shortened logbook no longer matches.
+
+% =====================================================================
+\section{The rule that keeps the logbook free of personal data}
+
+\begin{paperbox}
+No field of $r_i$ is computed from an individual personal data value in $x$. The only effect a value may have is to add one to a count in $\kappa(x)$ and one to the number $\eta_i$.
+\end{paperbox}
+
+\begin{plainbox}
+The only thing an email address, a name or a number may do to the logbook is \emph{raise a counter by one}. It may not appear in it, and nothing may be calculated from it that could be traced back to it.
+\end{plainbox}
+
+The prototype enforces this with a strict check before writing. Each column may only contain whole numbers, fingerprints, or words from a fixed list. Any row with something else is refused. For example, a tool name like \emph{``send to jan@example.com''} would be refused; the tool is then recorded under a code instead.
+
+% =====================================================================
+\section{Counting people: why the totals are ``at most''}
+
+\begin{paperbox}
+$\eta_i \in \mathbb{N}$ is the estimated number of different people (or identifiers).
+\end{paperbox}
+
+\begin{plainbox}
+$\eta_i$ is a whole number: how many \emph{different} identifiers appeared in one tool result. Duplicates count once. (The symbol $\in \mathbb{N}$ simply means ``is a whole number''.)
+\end{plainbox}
+
+\begin{examplebox}
+One result mentions \texttt{A@x.com}, \texttt{a@x.com} and \texttt{b@x.com}. The first two are the same address written differently, so $\eta = 2$.
+
+Now two calls:
+\begin{itemize}[leftmargin=*]
+  \item call 1 sees Anna and Bram: $\eta_1 = 2$;
+  \item call 2 sees Bram and Cem: $\eta_2 = 2$.
+\end{itemize}
+Adding gives $2 + 2 = 4$, but only three different people appeared, because Bram was counted twice. So
+\[
+\text{true number of different people} \;\le\; \eta_1 + \eta_2 \qquad (3 \le 4).
+\]
+\end{examplebox}
+
+The sign $\le$ means ``is less than or equal to''. This is why reports call summed counts an \emph{upper bound}: the real number is at most this, never more. (The count is also of identifiers, not people: one person with both an email address and a phone number counts as two.)
+
+% =====================================================================
+\section{From logbook to privacy report}
+
+\begin{paperbox}
+\[
+  A_{p} = \Bigl\{ \bigl(c,\; \rho(\sigma_i)\bigr) \;\Big|\; \pi(s_i) = p,\; t_i \in [t_0,t_1],\; \kappa(x_i)_c > 0 \Bigr\}
+\]
+\end{paperbox}
+
+\begin{plainbox}
+Curly brackets $\{ \ldots \}$ make a collection. Read the vertical bar $|$ as ``such that''. So: \emph{$A_p$ is the collection of all pairs (kind of data, company involved), taken from every row whose purpose is $p$, whose time lies between $t_0$ and $t_1$, and in which that kind of data was found at least once.}
+
+It works like a spreadsheet filter followed by ``remove duplicates''.
+\end{plainbox}
+
+\begin{examplebox}
+Rows for purpose ``client-audit'' in December:
+
+\medskip
+\begin{tabular}{@{}lll@{}}
+\toprule
+Row & Connector's company & Found \\
+\midrule
+1 & Microsoft & contact 3, financial 1 \\
+2 & Microsoft & contact 1 \\
+3 & Microsoft & nothing \\
+\bottomrule
+\end{tabular}
+
+\medskip
+Result: $A_{\text{client-audit}} = \{(\text{contact}, \text{Microsoft}),\ (\text{financial}, \text{Microsoft})\}$. Row 3 adds nothing, and row 2 repeats a pair already there. The report turns this into the sentence: ``Personal data of the kinds \emph{contact} and \emph{financial} were processed for client-audit, by Microsoft as processor.''
+\end{examplebox}
+
+% =====================================================================
+\section{Overview of symbols}
+
+\begin{table}[h]
+\centering
+\small
+\caption{Every symbol in this companion and in the formal section of the paper.}
+\label{tab:symbols}
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+Symbol & Say it as & Meaning \\
+\midrule
+$r_i$ & ``r i'' & record (row) number $i$ \\
+$i$, $i-1$ & & a position, and the position just before it \\
+$t$, $s$, $d$, $x$ & & time, session, direction, tool text \\
+$\sigma$, $\tau$ & sigma, tau & connector, tool \\
+$\pi(s)$ & pi of s & declared purpose of session $s$ \\
+$\rho(\sigma)$ & rho of sigma & registry facts about connector $\sigma$ \\
+$\kappa(x)$ & kappa of x & counts per kind of personal data found in $x$ \\
+$\eta_i$ & eta i & number of different identifiers in record $i$ \\
+$\mathsf{H}$ & & the fingerprint machine (SHA-256) \\
+$h_i$ & & fingerprint of record $i$ \\
+$\|$ & ``glued to'' & put two texts one after the other \\
+$\mathsf{canon}$ & & write a record in one fixed, standard way \\
+$\Sigma^*$ & & any text \\
+$\mathbb{N}$ & & the whole numbers $0, 1, 2, 3, \ldots$ \\
+$\in$ & ``is in'' / ``is a'' & belongs to \\
+$\le$ & & less than or equal to \\
+$\{ \ldots \mid \ldots \}$ & ``the collection of \ldots such that \ldots'' & a filtered collection \\
+$[t_0, t_1]$ & & the period from time $t_0$ to time $t_1$ \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\vfill
+\small
+\textbf{Licence.} CC BY 4.0. \textbf{Code:} \url{https://github.com/can-pekdemir/agent-processing-ledger}.\\
+\textbf{Use of AI tools.} Written with the help of an AI assistant (Claude, by Anthropic); the author is responsible for the content. The fingerprints and the IBAN remainder in the examples were computed with Python's standard library.
+
+\end{document}

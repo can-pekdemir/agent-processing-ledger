@@ -1,0 +1,36 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata from this file."
+type: software
+title: "Agent Processing Ledger"
+abstract: "A logbook that records which kinds of personal data an AI assistant handled, how much, through which service and for which purpose, without storing the personal data itself. It drafts the GDPR record of processing from it."
+version: 0.1.0
+date-released: 2026-12-15
+license: Apache-2.0
+repository-code: "https://github.com/can-pekdemir/agent-processing-ledger"
+keywords: [privacy, GDPR, MCP, LLM agents, information-flow control]
+authors:
+  - family-names: Pekdemir
+    given-names: Can
+    affiliation: "Pekventures B.V."
+    city: Rijswijk
+    post-code: "2288 ER"
+    country: NL
+    website: "https://pekventures.com"
+preferred-citation:
+  type: report
+  title: "Evidence over Declaration: A Logbook of What AI Assistants Do With Personal Data"
+  status: preprint
+  year: 2026
+  month: 12
+  institution:
+    name: "Pekventures B.V."
+    city: Rijswijk
+    country: NL
+  collection-title: "Pekventures Working Paper Series"
+  number: "2026-02"
+  notes: "Working paper, version 4, not peer reviewed."
+  url: "https://pekventures.com/research/evidence-over-declaration/"
+  authors:
+    - family-names: Pekdemir
+      given-names: Can
+      affiliation: "Pekventures B.V."
